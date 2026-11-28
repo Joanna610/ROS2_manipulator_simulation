@@ -1,4 +1,6 @@
-# ROS2_manipulator_simulation
+# ROS2 manipulator simulation
+
+The project present the manipulator with 4 DoF and a vacuum griper. 
 
 To start the simulation we have to use the below commands:
 
