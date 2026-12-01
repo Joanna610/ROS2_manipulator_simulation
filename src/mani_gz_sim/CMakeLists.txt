@@ -11,14 +11,21 @@ find_package(rclcpp REQUIRED)
 find_package(trajectory_msgs REQUIRED)
 
 add_executable(move_joint src/move_joint.cpp)
+add_executable(move_platform src/move_platform.cpp)
 
 ament_target_dependencies(move_joint
   rclcpp
   trajectory_msgs
 )
 
+ament_target_dependencies(move_platform
+  rclcpp
+  trajectory_msgs
+)
+
+
 install(
-  TARGETS move_joint
+  TARGETS move_joint move_platform
   DESTINATION lib/${PROJECT_NAME}
 )
 
