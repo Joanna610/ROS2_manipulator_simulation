@@ -11,12 +11,12 @@ class MoveJoint : public rclcpp::Node
 {
 public:
     MoveJoint() = delete;
-    MoveJoint(const int& x, const int &y)
+    MoveJoint(const float& x, const float &y, const float &z)
     : Node("move_platform"), command_sent_(false)
     {
         publisher_ = this->create_publisher<trajectory_msgs::msg::JointTrajectory>("/joint_trajectory_controller/joint_trajectory", 10);
-        timer_ = this->create_wall_timer(500ms, [this, x, y]() {
-            this->send_command(x, y);
+        timer_ = this->create_wall_timer(500ms, [this, x, y, z]() {
+            this->send_command(x, y, z);
         });
 
         RCLCPP_INFO(
@@ -25,7 +25,13 @@ public:
     }
 
 private:
-    void send_command(const int &x, const int &y)
+    float d1 = 1.5;
+    float d2 = 1.5;
+    float d3 = 1.1;
+
+    float phi = 0;
+
+    void send_command(const float &x, const float &y, const float& z)
     {
         // Wait until the controller subscribes to the topic.
         if (publisher_->get_subscription_count() == 0) {
@@ -42,14 +48,26 @@ private:
 
         trajectory_msgs::msg::JointTrajectory trajectory;
 
-        // Joint positions must follow the same order as joint_names.
         trajectory.joint_names = {"platform_joint", "arm_joint_1", "arm_joint_2", "arm_joint_3"};
 
         trajectory_msgs::msg::JointTrajectoryPoint point;
 
-        // Target positions in radians:
-        auto zmienna = atan2(y, x);
-        point.positions = {zmienna, 0.0, 1.5708, 1.5708};
+        auto platform_angle = atan2(y, x);
+
+        auto r = sqrt(x*x+y*y);
+
+        auto rw = r - d3*cos(phi);
+        auto zw = z - d3*sin(phi);
+
+        auto D = (rw*rw + zw*zw - d1*d1 - d2*d2)/(2*d1*d2);
+
+        auto arm_joint_2 = acos(D);
+
+        auto arm_joint_1 = atan2(zw, rw) - atan2(d2*sin(arm_joint_2), d1 + d2*cos(arm_joint_2));
+
+        auto arm_joint_3 = phi - arm_joint_1 - arm_joint_2;
+
+        point.positions = {platform_angle, arm_joint_1, arm_joint_2, arm_joint_3};
 
         // Request the target position in 3 seconds.
         point.time_from_start.sec = 3;
@@ -58,10 +76,6 @@ private:
         trajectory.points.push_back(point);
 
         publisher_->publish(trajectory);
-
-        RCLCPP_INFO(
-            this->get_logger(),
-            "Published trajectory: joint_1 = 90 degrees, joint_2 = 0 degrees.");
 
         command_sent_ = true;
         timer_->cancel();
@@ -76,16 +90,16 @@ private:
 int main(int argc, char * argv[])
 {
 
-    if (argc != 3)
+    if (argc != 4)
     {
-        std::cerr << "There is not enough arguments\n Exampl command: ros2 run mani_gz_sim move_platform 2.0 3.0\n";
+        std::cerr << "There is not enough arguments\n Exampl command: ros2 run mani_gz_sim move_platform 2.0 3.0, 2.0\n";
         rclcpp::shutdown();
         return 1;
     }
 
     rclcpp::init(argc, argv);
 
-    auto node = std::make_shared<MoveJoint>(std::stoi(argv[1]), std::stoi(argv[2]));
+    auto node = std::make_shared<MoveJoint>(std::stoi(argv[1]), std::stoi(argv[2]), std::stoi(argv[3]));
 
     rclcpp::spin(node);
 
