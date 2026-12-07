@@ -25,14 +25,20 @@ public:
     }
 
 private:
+    float base_station = 0.4;
+
     float d1 = 1.5;
-    float d2 = 1.5;
+    float d2 = 1.5 ;
     float d3 = 1.1;
 
-    float phi = 0;
+    float phi = M_PI;
+
 
     void send_command(const float &x, const float &y, const float& z)
     {
+        RCLCPP_INFO(this->get_logger(),
+            "x = %f, y = %f, z = %f\n",
+            x, y, z);
         // Wait until the controller subscribes to the topic.
         if (publisher_->get_subscription_count() == 0) {
             RCLCPP_INFO_THROTTLE(
@@ -57,9 +63,14 @@ private:
         auto r = sqrt(x*x+y*y);
 
         auto rw = r - d3*cos(phi);
-        auto zw = z - d3*sin(phi);
+        auto zw = z - base_station - d3*sin(phi);
 
         auto D = (rw*rw + zw*zw - d1*d1 - d2*d2)/(2*d1*d2);
+
+        if (D < -1.0 || D > 1.0) {
+            RCLCPP_ERROR(this->get_logger(), "Target is unreachable!");
+            return;
+        }
 
         auto arm_joint_2 = acos(D);
 
@@ -68,6 +79,10 @@ private:
         auto arm_joint_3 = phi - arm_joint_1 - arm_joint_2;
 
         point.positions = {platform_angle, arm_joint_1, arm_joint_2, arm_joint_3};
+
+        RCLCPP_INFO(this->get_logger(),
+            "platform_angle = %fl, arm_joint_1 = %fl, arm_joint_2 = %fl, arm_joint_3 = %fl\n",
+            platform_angle, arm_joint_1, arm_joint_2, arm_joint_3);
 
         // Request the target position in 3 seconds.
         point.time_from_start.sec = 3;
@@ -99,7 +114,7 @@ int main(int argc, char * argv[])
 
     rclcpp::init(argc, argv);
 
-    auto node = std::make_shared<MoveJoint>(std::stoi(argv[1]), std::stoi(argv[2]), std::stoi(argv[3]));
+    auto node = std::make_shared<MoveJoint>(std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]));
 
     rclcpp::spin(node);
 
