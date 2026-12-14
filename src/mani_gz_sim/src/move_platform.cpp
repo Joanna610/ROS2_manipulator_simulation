@@ -25,11 +25,11 @@ public:
     }
 
 private:
-    float base_station = 0.4;
+    float base_station = 0.3;
 
-    float d1 = 1.5;
-    float d2 = 1.5 ;
-    float d3 = 1.1;
+    float d1 = 0.9;
+    float d2 = 1.5;
+    float d3 = 0.55;
 
     float phi = M_PI;
 
@@ -65,14 +65,18 @@ private:
         auto rw = r - d3*cos(phi);
         auto zw = z - base_station - d3*sin(phi);
 
+        // twierdzenie cosinusow
         auto D = (rw*rw + zw*zw - d1*d1 - d2*d2)/(2*d1*d2);
 
+        //  If $\vert{}D\vert{} > 1$, the target is out of reach.
         if (D < -1.0 || D > 1.0) {
             RCLCPP_ERROR(this->get_logger(), "Target is unreachable!");
             return;
         }
 
-        auto arm_joint_2 = acos(D);
+        // auto arm_joint_2 = acos(D);
+
+        auto arm_joint_2 = atan2(sqrt(1.0 - D*D), D);
 
         auto arm_joint_1 = atan2(zw, rw) - atan2(d2*sin(arm_joint_2), d1 + d2*cos(arm_joint_2));
 
@@ -82,7 +86,7 @@ private:
 
         RCLCPP_INFO(this->get_logger(),
             "platform_angle = %fl, arm_joint_1 = %fl, arm_joint_2 = %fl, arm_joint_3 = %fl\n",
-            platform_angle, arm_joint_1, arm_joint_2, arm_joint_3);
+            platform_angle*180/M_PI, arm_joint_1*180/M_PI, arm_joint_2*180/M_PI, arm_joint_3*180/M_PI);
 
         // Request the target position in 3 seconds.
         point.time_from_start.sec = 3;
@@ -114,7 +118,9 @@ int main(int argc, char * argv[])
 
     rclcpp::init(argc, argv);
 
-    auto node = std::make_shared<MoveJoint>(std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]));
+
+    // the order is because in robot_core.xacro you have rpy="0 1.5708 0" so x is z
+    auto node = std::make_shared<MoveJoint>(std::stod(argv[3]), std::stod(argv[2]), std::stod(argv[1]));
 
     rclcpp::spin(node);
 
